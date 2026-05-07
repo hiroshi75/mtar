@@ -1,0 +1,23 @@
+# Build outputs
+/dist/
+/bin/
+*.exe
+
+# Test and coverage artifacts
+*.test
+*.out
+coverage.*
+
+# Local environment
+.env
+.env.*
+
+# Editor and OS metadata
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Temporary files
+*.tmp
+*.log
