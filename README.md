@@ -24,6 +24,28 @@ Download a binary from the GitHub Releases page, or build from source:
 go install github.com/hiroshi75/mtar@latest
 ```
 
+`go install` writes the binary to `$(go env GOPATH)/bin`. On macOS and Linux this is usually `~/go/bin/mtar`, so make sure that directory is on your `PATH`.
+
+For zsh on macOS:
+
+```sh
+echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+For bash:
+
+```sh
+echo 'export PATH="$PATH:$(go env GOPATH)/bin"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+Check that `mtar` is available:
+
+```sh
+mtar --version
+```
+
 Local build:
 
 ```sh
