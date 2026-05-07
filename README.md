@@ -76,6 +76,18 @@ Bundle agent instructions for an LLM:
 mtar -o context.txt --include 'AGENTS.md,.agents/*' .
 ```
 
+Copy the bundle directly to the clipboard on macOS or Windows:
+
+```sh
+mtar --clipboard --include '*.go,*.md' .
+```
+
+Write a file and also copy the same bundle to the clipboard:
+
+```sh
+mtar -o context.txt --clip .
+```
+
 Exclude generated or noisy files:
 
 ```sh
@@ -93,6 +105,7 @@ mtar -o context.txt --hidden --exclude '.git' .
 | Option | Description |
 | --- | --- |
 | `-o`, `--output` | Write output to a file instead of stdout. |
+| `--clipboard`, `--clip` | Copy output to the clipboard. Supported on macOS and Windows. |
 | `--include` | Include glob pattern. Repeatable or comma-separated. |
 | `--exclude` | Exclude glob pattern. Repeatable or comma-separated. |
 | `--hidden` | Include hidden files and directories. |

@@ -157,6 +157,82 @@ func TestRunDoesNotTreatNonUTF8TextAsBinary(t *testing.T) {
 	}
 }
 
+func TestRunCopiesArchiveToClipboard(t *testing.T) {
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "README.md"), "hello\n")
+
+	var copied []byte
+	originalCopy := copyToClipboard
+	copyToClipboard = func(content []byte) error {
+		copied = append([]byte(nil), content...)
+		return nil
+	}
+	t.Cleanup(func() {
+		copyToClipboard = originalCopy
+	})
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	err := run([]string{
+		"--clipboard",
+		"--include", "README.md",
+		dir,
+	}, &stdout, &stderr)
+	if err != nil {
+		t.Fatalf("run returned error: %v\nstderr: %s", err, stderr.String())
+	}
+
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout = %q, want empty", stdout.String())
+	}
+	content := string(copied)
+	if !strings.Contains(content, "### README.md") {
+		t.Fatalf("clipboard does not contain README.md:\n%s", content)
+	}
+	if !strings.Contains(stderr.String(), "Copied archive to clipboard.") {
+		t.Fatalf("stderr does not contain clipboard confirmation: %q", stderr.String())
+	}
+}
+
+func TestRunWritesOutputFileAndCopiesArchiveToClipboard(t *testing.T) {
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "README.md"), "hello\n")
+	output := filepath.Join(dir, "context.txt")
+
+	var copied []byte
+	originalCopy := copyToClipboard
+	copyToClipboard = func(content []byte) error {
+		copied = append([]byte(nil), content...)
+		return nil
+	}
+	t.Cleanup(func() {
+		copyToClipboard = originalCopy
+	})
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	err := run([]string{
+		"--clip",
+		"--include", "README.md",
+		"-o", output,
+		dir,
+	}, &stdout, &stderr)
+	if err != nil {
+		t.Fatalf("run returned error: %v\nstderr: %s", err, stderr.String())
+	}
+
+	contentBytes, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(contentBytes) != string(copied) {
+		t.Fatalf("output file and clipboard differ")
+	}
+	if strings.Contains(string(copied), "context.txt") {
+		t.Fatalf("archive unexpectedly contains output file:\n%s", string(copied))
+	}
+}
+
 func mustWrite(t *testing.T, path string, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {

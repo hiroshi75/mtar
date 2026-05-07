@@ -9,13 +9,15 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
 )
 
-const version = "0.1.0"
+const version = "0.1.1"
 
 type patternList []string
 
@@ -36,6 +38,7 @@ func (p *patternList) Set(value string) error {
 type options struct {
 	output        string
 	outputAbs     string
+	clipboard     bool
 	includes      patternList
 	excludes      patternList
 	includeHidden bool
@@ -55,6 +58,8 @@ func main() {
 	}
 }
 
+var copyToClipboard = copyToClipboardSystem
+
 func run(args []string, stdout io.Writer, stderr io.Writer) error {
 	var opts options
 
@@ -62,6 +67,8 @@ func run(args []string, stdout io.Writer, stderr io.Writer) error {
 	flags.SetOutput(stderr)
 	flags.StringVar(&opts.output, "o", "", "write output to file instead of stdout")
 	flags.StringVar(&opts.output, "output", "", "write output to file instead of stdout")
+	flags.BoolVar(&opts.clipboard, "clipboard", false, "copy output to the clipboard")
+	flags.BoolVar(&opts.clipboard, "clip", false, "copy output to the clipboard")
 	flags.Var(&opts.includes, "include", "include file glob pattern; repeatable or comma-separated")
 	flags.Var(&opts.excludes, "exclude", "exclude file or directory glob pattern; repeatable or comma-separated")
 	flags.BoolVar(&opts.includeHidden, "hidden", false, "include hidden files and directories")
@@ -130,11 +137,58 @@ func run(args []string, stdout io.Writer, stderr io.Writer) error {
 		out = file
 	}
 
+	if opts.clipboard {
+		var buffer bytes.Buffer
+		if err := writeArchive(&buffer, root, entries, skipped, opts); err != nil {
+			return err
+		}
+		if opts.output != "" {
+			if _, err := out.Write(buffer.Bytes()); err != nil {
+				return err
+			}
+		}
+		if err := copyToClipboard(buffer.Bytes()); err != nil {
+			return err
+		}
+		fmt.Fprintln(stderr, "Copied archive to clipboard.")
+		return nil
+	}
+
 	writer := bufio.NewWriter(out)
 	if err := writeArchive(writer, root, entries, skipped, opts); err != nil {
 		return err
 	}
 	return writer.Flush()
+}
+
+func copyToClipboardSystem(content []byte) error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("pbcopy")
+	case "windows":
+		cmd = exec.Command("clip")
+	default:
+		return fmt.Errorf("clipboard output is not supported on %s", runtime.GOOS)
+	}
+
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	if _, err := stdin.Write(content); err != nil {
+		_ = stdin.Close()
+		_ = cmd.Wait()
+		return err
+	}
+	if err := stdin.Close(); err != nil {
+		_ = cmd.Wait()
+		return err
+	}
+	return cmd.Wait()
 }
 
 func collectEntries(root string, opts options) ([]entry, []string, error) {
